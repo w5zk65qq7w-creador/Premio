@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>La Feria</title>
+    <style>
+        :root {
+            --rojo: #d62828;
+            --azul: #003049;
+            --dorado: #f77f00;
+            --crema: #eae2b7;
+        }
+
+        * { touch-action: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+
+        html, body {
+            overflow: hidden;
+            position: fixed;
+            width: 100%; height: 100%;
+            margin: 0; padding: 0;
+            background-color: var(--azul);
+            font-family: sans-serif;
+        }
+
+        #loader {
+            position: fixed; inset: 0;
+            background: var(--azul);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 1000; transition: opacity 0.4s;
+        }
+
+        .spinner {
+            width: 35px; height: 35px;
+            border: 4px solid var(--crema);
+            border-top-color: var(--dorado);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* CENTRADO TOTAL */
+        #main-container {
+            width: 100vw;
+            height: 100dvh; /* Usa dynamic viewport height para mejor precisión */
+            display: flex;
+            flex-direction: column;
+            justify-content: center; /* Centra verticalmente */
+            align-items: center;     /* Centra horizontalmente */
+            background: repeating-linear-gradient(45deg, #d62828, #d62828 30px, #b21e1e 30px, #b21e1e 60px);
+        }
+
+        #game-frame {
+            width: 90%; 
+            height: 75%; /* Altura controlada para que siempre esté centrado */
+            background: var(--crema);
+            border: 5px solid var(--dorado);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        .screen {
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            align-items: center;
+            justify-content: center; /* Centra los elementos internos de cada juego */
+            gap: 10px;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { color: var(--azul); font-size: 1.2rem; margin: 0; text-align: center; }
+        .instruction { font-size: 0.8rem; color: var(--rojo); font-weight: bold; text-align: center; margin-bottom: 5px; }
+
+        .play-area {
+            width: 100%;
+            height: 60%; /* Proporción para que no se estire de más */
+            background: white; border: 2px solid var(--azul);
+            border-radius: 10px; position: relative; overflow: hidden;
+        }
+
+        /* Juegos */
+        .balloon { position: absolute; font-size: 1.5rem; will-change: transform; transition: transform 0.8s; }
+        .target { position: absolute; width: 40px; height: 40px; background: red; border: 4px solid white; border-radius: 50%; }
+        .duck { position: absolute; font-size: 2.2rem; }
+        
+        .tower { width: 35px; height: 140px; background: #eee; border: 2px solid var(--azul); position: relative; }
+        .fill { width: 100%; background: var(--rojo); position: absolute; bottom: 0; transition: height 0.1s linear; }
+        .hit-btn { padding: 12px 24px; background: var(--dorado); border-radius: 8px; border: none; color: white; font-weight: bold; }
+
+        .dot-connect { width: 16px; height: 16px; background: var(--dorado); border-radius: 50%; position: absolute; transform: translate(-50%, -50%); }
+        .dot-connect.active { background: var(--rojo); box-shadow: 0 0 8px var(--rojo); }
+        canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+
+        .wall { background: var(--azul); position: absolute; }
+
+        #final-letter {
+            background: white; padding: 15px; border: 2px solid var(--rojo);
+            border-radius: 10px; font-size: 0.9rem; line-height: 1.4;
+            overflow-y: auto; text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loader">
+    <div class="spinner"></div>
+    <p style="color: var(--crema); margin-top: 10px; font-size: 0.8rem;">Cargando feria...</p>
+</div>
+
+<div id="main-container">
+    <div id="game-frame">
+        <div id="s1" class="screen">
+            <h1>🎡 Puesto 1</h1>
+            <p class="instruction">¡Explota 8 globos!</p>
+            <div id="area-1" class="play-area" style="background: #e0f2f1;"></div>
+            <b id="c1">0/8</b>
+        </div>
+        <div id="s2" class="screen hidden">
+            <h1>🔨 Puesto 2</h1>
+            <p class="instruction">¡Dale rápido!</p>
+            <div class="tower"><div id="f2" class="fill" style="height:0%"></div></div>
+            <button class="hit-btn" onclick="hit()">GOLPEAR</button>
+        </div>
+        <div id="s3" class="screen hidden">
+            <h1>🎯 Puesto 3</h1>
+            <div id="area-3" class="play-area"><div id="t3" class="target" onclick="shoot()"></div></div>
+            <b id="c3">0/4</b>
+        </div>
+        <div id="s4" class="screen hidden">
+            <h1>🌀 Puesto 4</h1>
+            <div id="maze" class="play-area">
+                <div id="dot" style="width:18px; height:18px; background:var(--dorado); border-radius:50%; position:absolute; top:5px; left:5px;"></div>
+                <div class="wall" style="top:45px; left:0; width:70%; height:18px;"></div>
+                <div class="wall" style="top:100px; right:0; width:70%; height:18px;"></div>
+                <div id="meta" style="bottom:8px; right:8px; position:absolute; font-size:1.5rem;">🏆</div>
+            </div>
+        </div>
+        <div id="s5" class="screen hidden">
+            <h1>🦆 Puesto 5</h1>
+            <div id="pond" class="play-area" style="background:#bbdefb;"></div>
+        </div>
+        <div id="s6" class="screen hidden">
+            <h1>❤️ Puesto 6</h1>
+            <p class="instruction">Une los puntos</p>
+            <div id="connect-area" class="play-area"><canvas id="canvas-connect"></canvas></div>
+        </div>
+        <div id="s7" class="screen hidden">
+            <h1 style="font-size: 1.5rem;">🎁 ¡GANASTE!</h1>
+            <div style="font-size: 5rem;" onclick="next('victory')">🎁</div>
+            <p class="instruction">Toca para abrir</p>
+        </div>
+        <div id="sv" class="screen hidden">
+            <div id="final-letter">
+                <p><strong>Mi vida:</strong></p>
+                <p>Hoy quiero decirte que te amo demasiado. Eres súper linda y divina. Sé que no estamos juntas este 14 de febrero, pero quería preguntarte:</p>
+                <h2 style="color:var(--rojo); text-align:center; font-size:1.1rem;">Julieta Valencia, ¿quieres ser mi San Valentín?</h2>
+                <p style="text-align:center; font-weight:bold;">¡Te amooooooo!</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let activeIntervals = [];
+    const clearGame = () => { activeIntervals.forEach(clearInterval); activeIntervals = []; };
+
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            document.getElementById('loader').style.opacity = '0';
+            setTimeout(() => { document.getElementById('loader').style.display = 'none'; init(1); }, 400);
+        }, 1500);
+    });
+
+    function next(n) {
+        clearGame();
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        if(n === 'victory') document.getElementById('sv').classList.remove('hidden');
+        else { document.getElementById('s'+n).classList.remove('hidden'); init(n); }
+    }
+
+    function init(n) {
+        const area = document.querySelector('.play-area');
+        const areaW = area.clientWidth - 35;
+        const areaH = area.clientHeight - 35;
+
+        if(n === 1) {
+            const container = document.getElementById('area-1'); container.innerHTML = '';
+            let count = 0;
+            for(let i=0; i<8; i++) {
+                let b = document.createElement('div'); b.className = 'balloon'; b.innerText = "🎈";
+                b.onclick = (e) => { e.stopPropagation(); b.remove(); count++; document.getElementById('c1').innerText = count+'/8'; if(count>=8) next(2); };
+                container.appendChild(b);
+                const move = () => { b.style.transform = `translate3d(${Math.random()*areaW}px, ${Math.random()*areaH}px, 0)`; };
+                move(); activeIntervals.push(setInterval(move, 1000));
+            }
+        }
+        if(n === 3) {
+            let hits = 0; const t = document.getElementById('t3');
+            const move = () => { t.style.transform = `translate3d(${Math.random()*areaW}px, ${Math.random()*areaH}px, 0)`; };
+            move(); activeIntervals.push(setInterval(move, 900));
+            window.shoot = () => { hits++; document.getElementById('c3').innerText = hits+'/4'; if(hits >= 4) next(4); };
+        }
+        if(n === 4) {
+            const maze = document.getElementById('maze'); const dot = document.getElementById('dot');
+            maze.ontouchmove = (e) => {
+                const r = maze.getBoundingClientRect(); const t = e.touches[0];
+                let x = t.clientX - r.left; let y = t.clientY - r.top;
+                dot.style.transform = `translate3d(${x-9}px, ${y-9}px, 0)`;
+                let el = document.elementFromPoint(t.clientX, t.clientY);
+                if(el && el.className === 'wall') dot.style.transform = `translate3d(5px, 5px, 0)`;
+                if(el && el.id === 'meta') next(5);
+            };
+        }
+        if(n === 5) {
+            const pond = document.getElementById('pond'); pond.innerHTML = '';
+            for(let i=0; i<6; i++) {
+                let d = document.createElement('div'); d.className = 'duck'; d.innerText = "🦆";
+                d.onclick = () => { if(i === 2) { d.innerText = "⭐"; setTimeout(()=>next(6), 600); } else d.style.opacity = "0.3"; };
+                pond.appendChild(d);
+                const move = () => { d.style.transform = `translate3d(${Math.random()*areaW}px, ${Math.random()*areaH}px, 0)`; };
+                move(); activeIntervals.push(setInterval(move, 1100));
+            }
+        }
+        if(n === 6) initConnectDots();
+    }
+
+    function initConnectDots() {
+        const area = document.getElementById('connect-area');
+        const canvas = document.getElementById('canvas-connect');
+        const ctx = canvas.getContext('2d');
+        const rect = area.getBoundingClientRect();
+        canvas.width = rect.width; canvas.height = rect.height;
+        const pts = [{x:50,y:40},{x:30,y:25},{x:20,y:35},{x:20,y:50},{x:50,y:85},{x:80,y:50},{x:80,y:35},{x:70,y:25}]
+                    .map(p => ({ x: (p.x * rect.width) / 100, y: (p.y * rect.height) / 100 }));
+        let conn = 0;
+        pts.forEach(p => {
+            const d = document.createElement('div'); d.className = 'dot-connect';
+            d.style.left = p.x + 'px'; d.style.top = p.y + 'px'; area.appendChild(d);
+        });
+        const dots = document.querySelectorAll('.dot-connect');
+        area.ontouchmove = (e) => {
+            const t = e.touches[0]; const x = t.clientX - rect.left; const y = t.clientY - rect.top;
+            const dist = Math.hypot(x - pts[conn].x, y - pts[conn].y);
+            if (dist < 20) {
+                dots[conn].classList.add('active'); conn++;
+                if (conn > 1) {
+                    ctx.strokeStyle = '#d62828'; ctx.lineWidth = 3; ctx.beginPath();
+                    ctx.moveTo(pts[conn-2].x, pts[conn-2].y); ctx.lineTo(pts[conn-1].x, pts[conn-1].y); ctx.stroke();
+                }
+                if (conn === pts.length) setTimeout(() => next(7), 600);
+            }
+        };
+    }
+
+    let hFill = 0;
+    function hit() {
+        hFill += 18; document.getElementById('f2').style.height = hFill + '%';
+        if(hFill >= 100) next(3);
+        setTimeout(() => { hFill -= 4; if(hFill<0) hFill=0; document.getElementById('f2').style.height = hFill + '%'; }, 200);
+    }
+</script>
+</body>
+</html>
